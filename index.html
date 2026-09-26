@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Riuma JSON Viewer & Toolkit — Paste JSON. Understand it instantly.</title>
+  <meta name="description" content="Ultra-fast, private, and lightweight developer JSON toolkit. Parse, format, validate, minify, inspect in tree view, copy paths, diff JSON, and convert client-side.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand-group">
+        <div class="brand-logo">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
+            <circle cx="12" cy="12" r="2" fill="currentColor"></circle>
+          </svg>
+        </div>
+        <div class="brand-title">
+          <div class="logo-title-row">
+            <h1>Riuma JSON Toolkit</h1>
+            <span class="badge badge-primary">v1.2</span>
+          </div>
+          <p class="tagline">Paste JSON. Understand it instantly.</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher Tabs -->
+      <nav class="view-tabs" id="viewTabs" role="tablist">
+        <button class="tab-btn active" data-tab="split" id="tabSplit" role="tab" aria-selected="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+          Split View
+        </button>
+        <button class="tab-btn" data-tab="tree" id="tabTree" role="tab" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12h-8"/><path d="M21 6H8a5 5 0 0 0-5 5v7"/><circle cx="21" cy="6" r="2"/><circle cx="21" cy="12" r="2"/><circle cx="5" cy="18" r="2"/></svg>
+          Tree Focus
+        </button>
+        <button class="tab-btn" data-tab="diff" id="tabDiff" role="tab" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>
+          JSON Diff
+        </button>
+        <button class="tab-btn" data-tab="convert" id="tabConvert" role="tab" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+          Converter
+        </button>
+      </nav>
+
+      <!-- Global Actions & Security -->
+      <div class="header-actions">
+        <div class="privacy-badge" title="All operations run 100% in your browser memory. No data is sent to any server.">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Private Client-Only</span>
+        </div>
+
+        <button class="btn btn-ghost btn-icon" id="themeToggleBtn" title="Toggle Dark/Light Mode" aria-label="Toggle theme">
+          <svg class="sun-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg class="moon-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+
+        <button class="btn btn-ghost btn-icon" id="infoToggleBtn" title="JSON Statistics & Metadata">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace Area -->
+    <main class="main-workspace" id="mainWorkspace">
+
+      <!-- ================= 1. SPLIT VIEW & TREE VIEW ================= -->
+      <section class="split-view-container active-mode" id="splitSection">
+        
+        <!-- Left Panel: Raw Input / Editor -->
+        <div class="panel editor-panel" id="editorPanel">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <span class="panel-badge">INPUT</span>
+              <span class="panel-heading">JSON Raw Editor</span>
+              <span class="file-info" id="fileInfo"></span>
+            </div>
+
+            <div class="panel-tools">
+              <!-- Sample Dropdown -->
+              <div class="dropdown">
+                <button class="btn btn-sm btn-subtle" id="sampleBtn">
+                  <span>Samples</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="dropdown-menu" id="sampleMenu">
+                  <button class="dropdown-item" data-sample="user">User Profile</button>
+                  <button class="dropdown-item" data-sample="api">API Response (Rest / Status)</button>
+                  <button class="dropdown-item" data-sample="ecommerce">E-Commerce Products</button>
+                  <button class="dropdown-item" data-sample="geojson">GeoJSON Coordinates</button>
+                  <button class="dropdown-item" data-sample="broken">Faulty JSON (Debug Test)</button>
+                </div>
+              </div>
+
+              <!-- Upload File -->
+              <label class="btn btn-sm btn-subtle file-upload-label" title="Upload .json or .txt file">
+                <input type="file" id="fileInput" accept=".json,.txt,.jsonl,application/json" hidden>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Open File</span>
+              </label>
+
+              <!-- Clear -->
+              <button class="btn btn-sm btn-ghost text-danger" id="clearBtn" title="Clear Editor">Clear</button>
+            </div>
+          </div>
+
+          <!-- Secondary Toolbar: Format, Minify, Indent, Fix -->
+          <div class="action-bar">
+            <div class="action-bar-left">
+              <button class="btn btn-sm btn-accent" id="formatBtn" title="Format JSON (Alt+F)">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="21" y1="10" x2="7" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="21" y1="14" x2="3" y2="14"/><line x1="21" y1="18" x2="7" y2="18"/></svg>
+                Format
+              </button>
+
+              <button class="btn btn-sm btn-subtle" id="minifyBtn" title="Compact / Minify to single line">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                Minify
+              </button>
+
+              <div class="indent-select-wrap">
+                <label for="indentSelect">Indent:</label>
+                <select id="indentSelect" class="form-select-sm">
+                  <option value="2">2 spaces</option>
+                  <option value="4">4 spaces</option>
+                  <option value="\t">Tabs</option>
+                </select>
+              </div>
+
+              <button class="btn btn-sm btn-subtle" id="repairJsonBtn" title="Attempt to auto-fix common JSON syntax issues (quotes, trailing commas)">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                Repair
+              </button>
+            </div>
+
+            <div class="action-bar-right">
+              <button class="btn btn-sm btn-subtle" id="copyInputBtn" title="Copy raw JSON">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                Copy
+              </button>
+            </div>
+          </div>
+
+          <!-- Code Editor Body with Line Numbers & Drag-and-Drop Dropzone -->
+          <div class="editor-wrapper" id="editorDropzone">
+            <div class="line-numbers" id="lineNumbers">1</div>
+            <textarea 
+              id="jsonInput" 
+              class="code-editor" 
+              placeholder="Paste your JSON here, drag & drop a .json file, or choose from Samples above..." 
+              spellcheck="false" 
+              autocomplete="off" 
+              autocapitalize="off"></textarea>
+            
+            <div class="drop-overlay" id="dropOverlay">
+              <div class="drop-content">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <p>Drop your JSON file here</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Validation Status Banner -->
+          <div class="validation-status status-empty" id="validationStatus">
+            <div class="status-indicator">
+              <span class="status-icon" id="statusIcon">⚡</span>
+              <span class="status-text" id="statusText">Ready — Enter JSON to validate</span>
+            </div>
+            <div class="status-meta" id="statusMeta"></div>
+          </div>
+        </div>
+
+        <!-- Right Panel: Tree View & Navigation -->
+        <div class="panel tree-panel" id="treePanel">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <span class="panel-badge badge-accent">EXPLORER</span>
+              <span class="panel-heading">JSON Tree</span>
+              <span class="node-count" id="nodeCountBadge">0 nodes</span>
+            </div>
+
+            <!-- Search Bar in Header -->
+            <div class="search-container">
+              <div class="search-input-wrap">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="treeSearchInput" placeholder="Search keys or values..." autocomplete="off">
+                <span class="search-results-badge hidden" id="searchMatchCount">0 matches</span>
+                <button class="search-clear-btn hidden" id="searchClearBtn" title="Clear Search">&times;</button>
+              </div>
+            </div>
+
+            <div class="panel-tools">
+              <!-- Expand / Collapse All -->
+              <button class="btn btn-sm btn-subtle" id="expandAllBtn" title="Expand All Nodes">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                Expand
+              </button>
+              <button class="btn btn-sm btn-subtle" id="collapseAllBtn" title="Collapse All Nodes">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+                Collapse
+              </button>
+
+              <!-- Download Menu -->
+              <div class="dropdown">
+                <button class="btn btn-sm btn-subtle" id="downloadMenuBtn">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>Download</span>
+                </button>
+                <div class="dropdown-menu dropdown-right" id="downloadMenu">
+                  <button class="dropdown-item" id="downloadFormattedJson">Formatted JSON (.json)</button>
+                  <button class="dropdown-item" id="downloadMinifiedJson">Minified JSON (.min.json)</button>
+                  <button class="dropdown-item" id="downloadRawTxt">Plain Text (.txt)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Breadcrumbs / Selected JSON Path Navigation Bar -->
+          <div class="breadcrumb-bar" id="breadcrumbBar">
+            <span class="path-label">Path:</span>
+            <div class="path-content" id="pathDisplay" title="Click to copy full path">$</div>
+            <button class="btn btn-xs btn-subtle" id="copyCurrentPathBtn" title="Copy current JSONPath">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              Copy Path
+            </button>
+          </div>
+
+          <!-- Tree View Container -->
+          <div class="tree-container" id="treeContainer">
+            <div class="tree-empty-state" id="treeEmptyState">
+              <div class="empty-icon">🌳</div>
+              <h3>Interactive Tree View</h3>
+              <p>Paste or format JSON in the editor to explore nested objects, arrays, and values.</p>
+              <div class="keyboard-hints">
+                <span><kbd>Alt</kbd> + <kbd>F</kbd> Format</span>
+                <span><kbd>Ctrl</kbd> + <kbd>F</kbd> Search Tree</span>
+              </div>
+            </div>
+            <div class="tree-root" id="treeRoot"></div>
+          </div>
+
+          <!-- Tree Status Footer -->
+          <div class="tree-footer">
+            <div class="tree-type-legend">
+              <span class="legend-item"><span class="dot dot-string"></span>string</span>
+              <span class="legend-item"><span class="dot dot-number"></span>number</span>
+              <span class="legend-item"><span class="dot dot-boolean"></span>boolean</span>
+              <span class="legend-item"><span class="dot dot-null"></span>null</span>
+              <span class="legend-item"><span class="dot dot-object"></span>object</span>
+              <span class="legend-item"><span class="dot dot-array"></span>array</span>
+            </div>
+            <div class="tree-selection-info" id="treeSelectionInfo">No item selected</div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ================= 2. JSON DIFF VIEW ================= -->
+      <section class="diff-section hidden" id="diffSection">
+        <div class="diff-header-bar">
+          <div class="diff-title-row">
+            <h2>JSON Difference Comparison</h2>
+            <p>Compare two JSON payloads side-by-side to highlight added, modified, or removed properties.</p>
+          </div>
+          <div class="diff-actions">
+            <button class="btn btn-sm btn-accent" id="runDiffBtn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
+              Compare Diffs
+            </button>
+            <button class="btn btn-sm btn-subtle" id="swapDiffBtn" title="Swap JSON A and B">Swap A ⇄ B</button>
+            <button class="btn btn-sm btn-subtle" id="loadDiffSampleBtn">Diff Sample</button>
+            <span class="diff-summary-badge" id="diffSummaryBadge">Ready</span>
+          </div>
+        </div>
+
+        <div class="diff-split-container">
+          <!-- Diff Left (JSON A) -->
+          <div class="diff-box">
+            <div class="diff-box-header">
+              <span class="badge badge-subtle">ORIGINAL (A)</span>
+              <button class="btn btn-xs btn-ghost" id="useInputAsABtn">Load from Editor</button>
+            </div>
+            <textarea id="diffInputA" class="diff-editor" placeholder="Paste baseline / original JSON A..."></textarea>
+          </div>
+
+          <!-- Diff Right (JSON B) -->
+          <div class="diff-box">
+            <div class="diff-box-header">
+              <span class="badge badge-accent">MODIFIED (B)</span>
+              <button class="btn btn-xs btn-ghost" id="clearDiffBBtn">Clear</button>
+            </div>
+            <textarea id="diffInputB" class="diff-editor" placeholder="Paste updated / modified JSON B..."></textarea>
+          </div>
+        </div>
+
+        <!-- Diff Output Visualizer -->
+        <div class="diff-results-card">
+          <div class="diff-results-header">
+            <div class="diff-legend">
+              <span class="diff-tag diff-tag-added">+ Added</span>
+              <span class="diff-tag diff-tag-removed">- Removed</span>
+              <span class="diff-tag diff-tag-changed">~ Changed</span>
+              <span class="diff-tag diff-tag-equal">= Identical</span>
+            </div>
+            <button class="btn btn-xs btn-subtle" id="copyDiffReportBtn">Copy Report</button>
+          </div>
+          <div class="diff-results-body" id="diffResultsBody">
+            <p class="text-muted">Enter JSON A and JSON B above and click "Compare Diffs".</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 3. CONVERTER VIEW ================= -->
+      <section class="converter-section hidden" id="convertSection">
+        <div class="converter-header-bar">
+          <div class="converter-title-row">
+            <h2>Data Converter & Exporter</h2>
+            <p>Transform your JSON into CSV (tabular datasets), YAML (config files), or XML securely client-side.</p>
+          </div>
+          <div class="converter-controls">
+            <div class="btn-group" id="convertFormatGroup">
+              <button class="btn btn-sm btn-subtle active" data-format="csv">JSON → CSV</button>
+              <button class="btn btn-sm btn-subtle" data-format="yaml">JSON → YAML</button>
+              <button class="btn btn-sm btn-subtle" data-format="yaml-to-json">YAML → JSON</button>
+              <button class="btn btn-sm btn-subtle" data-format="xml">JSON → XML</button>
+            </div>
+            <button class="btn btn-sm btn-accent" id="executeConvertBtn">Convert Now</button>
+          </div>
+        </div>
+
+        <div class="converter-split-container">
+          <div class="converter-box">
+            <div class="converter-box-header">
+              <span class="badge badge-subtle" id="converterInputLabel">JSON INPUT</span>
+              <button class="btn btn-xs btn-ghost" id="converterSyncEditorBtn">Sync with Editor</button>
+            </div>
+            <textarea id="converterInput" class="code-editor" placeholder="Paste data to convert..."></textarea>
+          </div>
+
+          <div class="converter-box">
+            <div class="converter-box-header">
+              <span class="badge badge-accent" id="converterOutputLabel">CSV OUTPUT</span>
+              <div class="btn-group">
+                <button class="btn btn-xs btn-subtle" id="copyConverterOutputBtn">Copy</button>
+                <button class="btn btn-xs btn-subtle" id="downloadConverterOutputBtn">Download</button>
+              </div>
+            </div>
+            <textarea id="converterOutput" class="code-editor" placeholder="Converted result will appear here..." readonly></textarea>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Slide-over / Modal: Statistics Panel -->
+    <aside class="stats-drawer" id="statsDrawer">
+      <div class="drawer-header">
+        <div class="drawer-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+          <h3>JSON Statistics & Payload Health</h3>
+        </div>
+        <button class="drawer-close-btn" id="closeStatsDrawerBtn" aria-label="Close stats">&times;</button>
+      </div>
+
+      <div class="drawer-body">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Total Objects</span>
+            <span class="stat-val" id="statObjects">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Arrays</span>
+            <span class="stat-val" id="statArrays">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Keys</span>
+            <span class="stat-val" id="statKeys">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Values</span>
+            <span class="stat-val" id="statValues">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Max Depth</span>
+            <span class="stat-val" id="statDepth">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Raw Size</span>
+            <span class="stat-val" id="statSize">0 B</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Minified Size</span>
+            <span class="stat-val" id="statMinSize">0 B</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Compression Sav.</span>
+            <span class="stat-val text-success" id="statSavings">0%</span>
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <h4>Primitive Data Types</h4>
+          <div class="type-distribution" id="typeDistribution">
+            <!-- Dynamic distribution bars -->
+          </div>
+        </div>
+
+        <div class="stats-section">
+          <h4>Security & Privacy Assurance</h4>
+          <div class="security-card">
+            <div class="sec-item">
+              <span class="sec-icon">🔒</span>
+              <div>
+                <strong>Zero Remote Transmission</strong>
+                <p>Parsing is computed locally via the V8/SpiderMonkey engine in your browser.</p>
+              </div>
+            </div>
+            <div class="sec-item">
+              <span class="sec-icon">⚡</span>
+              <div>
+                <strong>Offline Capable</strong>
+                <p>This utility works fully offline without internet connection.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Context Menu for Tree View Nodes -->
+    <div class="context-menu hidden" id="treeContextMenu">
+      <button class="context-item" id="ctxCopyValue">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        Copy Value
+      </button>
+      <button class="context-item" id="ctxCopyPathDot">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        Copy Path (dot.notation)
+      </button>
+      <button class="context-item" id="ctxCopyPathBracket">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        Copy JSONPath ($.user.name)
+      </button>
+      <div class="context-divider"></div>
+      <button class="context-item" id="ctxCopySubtree">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        Copy Subtree JSON
+      </button>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toastContainer"></div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/parser.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/tree.js"></script>
+  <script src="js/diff.js"></script>
+  <script src="js/convert.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
