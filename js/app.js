@@ -1,10 +1,35 @@
 /**
- * Riuma JSON Toolkit — Main Application Controller
+ * Riuma JSON Toolkit — Main Application Controller (Hardened & Resilient)
  * Handles application lifecycle, UI event binding, theme switching,
  * sample presets, drag-and-drop file ingestion, and keyboard shortcuts.
  */
 
-document.addEventListener('DOMContentLoaded', () => {
+// Safe Storage Helper (prevents DOMException on file:// and restricted origins)
+const safeStorage = {
+  get(key, fallback = null) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const val = window.localStorage.getItem(key);
+        return val !== null ? val : fallback;
+      }
+    } catch (e) {
+      console.warn('localStorage read restricted:', e);
+    }
+    return fallback;
+  },
+  set(key, val) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(key, val);
+      }
+    } catch (e) {
+      console.warn('localStorage write restricted:', e);
+    }
+  }
+};
+
+// Main App Initialization
+function initApp() {
   // DOM References
   const jsonInput = document.getElementById('jsonInput');
   const lineNumbers = document.getElementById('lineNumbers');
@@ -94,211 +119,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let debounceValidateTimer = null;
 
   // =========================================================================
-  // INITIALIZATION
-  // =========================================================================
-  initTheme();
-  initTreeView();
-  initSampleData();
-
-  // =========================================================================
-  // TREE VIEW INITIALIZATION & SELECTION
-  // =========================================================================
-  function initTreeView() {
-    JsonTreeView.init(treeRoot, (selection) => {
-      selectedPathCache = selection.path;
-      pathDisplay.textContent = selection.path;
-      
-      const dotPath = selection.path.replace(/^\$\.?/, '') || 'root';
-      const valPreview = typeof selection.value === 'object' && selection.value !== null 
-        ? (Array.isArray(selection.value) ? `Array [${selection.value.length}]` : `Object {${Object.keys(selection.value).length}}`)
-        : String(selection.value);
-      
-      treeSelectionInfo.textContent = `Selected: ${dotPath} (${valPreview})`;
-    });
-  }
-
-  // =========================================================================
-  // REAL-TIME VALIDATION & LINE NUMBERS
-  // =========================================================================
-  jsonInput.addEventListener('input', () => {
-    updateLineNumbers();
-    clearTimeout(debounceValidateTimer);
-    debounceValidateTimer = setTimeout(() => {
-      validateAndRender();
-    }, 200);
-  });
-
-  jsonInput.addEventListener('scroll', () => {
-    lineNumbers.scrollTop = jsonInput.scrollTop;
-  });
-
-  function updateLineNumbers() {
-    const text = jsonInput.value;
-    const lines = text.split('\n');
-    const count = lines.length;
-    let numbers = '';
-    for (let i = 1; i <= count; i++) {
-      numbers += i + '\n';
-    }
-    lineNumbers.textContent = numbers;
-  }
-
-  function validateAndRender() {
-    const text = jsonInput.value;
-
-    if (!text || text.trim() === '') {
-      validationStatus.className = 'validation-status status-empty';
-      statusIcon.textContent = '⚡';
-      statusText.textContent = 'Ready — Enter JSON to validate';
-      statusMeta.textContent = '';
-      treeEmptyState.classList.remove('hidden');
-      treeRoot.innerHTML = '';
-      parsedJsonCache = null;
-      document.getElementById('nodeCountBadge').textContent = '0 nodes';
-      pathDisplay.textContent = '$';
-      treeSelectionInfo.textContent = 'No item selected';
-      return;
-    }
-
-    const result = JsonParser.parse(text);
-
-    if (result.success) {
-      parsedJsonCache = result.data;
-      validationStatus.className = 'validation-status status-valid';
-      statusIcon.textContent = '✓';
-      statusText.textContent = 'Valid JSON';
-
-      const stats = JsonStats.analyze(result.data, text);
-      statusMeta.textContent = `${stats.keys} keys | ${JsonStats.formatBytes(stats.rawBytes)}`;
-
-      treeEmptyState.classList.add('hidden');
-      JsonTreeView.render(result.data);
-      updateStatsPanel(stats);
-    } else {
-      parsedJsonCache = null;
-      validationStatus.className = 'validation-status status-invalid';
-      statusIcon.textContent = '✕';
-      statusText.textContent = `Invalid JSON: ${result.error.message}`;
-      statusMeta.textContent = `Line ${result.error.line}, Column ${result.error.column}`;
-    }
-  }
-
-  // =========================================================================
-  // ACTIONS: FORMAT, MINIFY, REPAIR, COPY, CLEAR
-  // =========================================================================
-  formatBtn.addEventListener('click', () => {
-    const text = jsonInput.value;
-    if (!text.trim()) return;
-
-    try {
-      const formatted = JsonParser.format(text, indentSelect.value);
-      jsonInput.value = formatted;
-      updateLineNumbers();
-      validateAndRender();
-      showToast('JSON Formatted successfully', 'success');
-    } catch (e) {
-      showToast('Cannot format invalid JSON. Check syntax or try Repair.', 'danger');
-    }
-  });
-
-  minifyBtn.addEventListener('click', () => {
-    const text = jsonInput.value;
-    if (!text.trim()) return;
-
-    try {
-      const minified = JsonParser.minify(text);
-      jsonInput.value = minified;
-      updateLineNumbers();
-      validateAndRender();
-      showToast('JSON Minified to single line', 'success');
-    } catch (e) {
-      showToast('Cannot minify invalid JSON', 'danger');
-    }
-  });
-
-  repairJsonBtn.addEventListener('click', () => {
-    const text = jsonInput.value;
-    if (!text.trim()) return;
-
-    const repaired = JsonParser.repair(text);
-    jsonInput.value = repaired;
-    updateLineNumbers();
-    validateAndRender();
-
-    const check = JsonParser.parse(repaired);
-    if (check.success) {
-      showToast('JSON repaired and parsed successfully!', 'success');
-    } else {
-      showToast('Attempted repairs, but syntax issues remain.', 'warning');
-    }
-  });
-
-  copyInputBtn.addEventListener('click', () => {
-    if (!jsonInput.value.trim()) return;
-    navigator.clipboard.writeText(jsonInput.value).then(() => {
-      showToast('Raw JSON copied to clipboard', 'success');
-    });
-  });
-
-  clearBtn.addEventListener('click', () => {
-    jsonInput.value = '';
-    fileInfo.textContent = '';
-    updateLineNumbers();
-    validateAndRender();
-    showToast('Editor cleared', 'info');
-  });
-
-  indentSelect.addEventListener('change', () => {
-    if (parsedJsonCache) {
-      jsonInput.value = JsonParser.format(parsedJsonCache, indentSelect.value);
-      updateLineNumbers();
-    }
-  });
-
-  // =========================================================================
-  // TREE VIEW CONTROLS (EXPAND, COLLAPSE, SEARCH)
-  // =========================================================================
-  expandAllBtn.addEventListener('click', () => JsonTreeView.expandAll());
-  collapseAllBtn.addEventListener('click', () => JsonTreeView.collapseAll());
-
-  treeSearchInput.addEventListener('input', () => {
-    const q = treeSearchInput.value;
-    if (q.trim() !== '') {
-      searchClearBtn.classList.remove('hidden');
-      const matches = JsonTreeView.search(q);
-      searchMatchCount.textContent = `${matches} ${matches === 1 ? 'match' : 'matches'}`;
-      searchMatchCount.classList.remove('hidden');
-    } else {
-      searchClearBtn.classList.add('hidden');
-      searchMatchCount.classList.add('hidden');
-      JsonTreeView.search('');
-    }
-  });
-
-  searchClearBtn.addEventListener('click', () => {
-    treeSearchInput.value = '';
-    searchClearBtn.classList.add('hidden');
-    searchMatchCount.classList.add('hidden');
-    JsonTreeView.search('');
-  });
-
-  copyCurrentPathBtn.addEventListener('click', () => {
-    const path = selectedPathCache;
-    const dotPath = path.replace(/^\$\.?/, '') || 'root';
-    navigator.clipboard.writeText(dotPath).then(() => {
-      showToast(`Copied path: ${dotPath}`, 'success');
-    });
-  });
-
-  pathDisplay.addEventListener('click', () => {
-    const path = selectedPathCache;
-    navigator.clipboard.writeText(path).then(() => {
-      showToast(`Copied JSONPath: ${path}`, 'success');
-    });
-  });
-
-  // =========================================================================
-  // SAMPLES & PRESETS
+  // SAMPLE PRESETS
   // =========================================================================
   const SAMPLES = {
     user: {
@@ -370,164 +191,360 @@ document.addEventListener('DOMContentLoaded', () => {
     broken: `{\n  "name": 'Slamet',\n  role: "Developer",\n  "skills": [\n    "PHP",\n    "Python",\n  ]\n}`
   };
 
-  sampleBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    sampleBtn.parentElement.classList.toggle('open');
-  });
+  // =========================================================================
+  // 1. ATTACH ALL EVENT LISTENERS FIRST (GUARANTEED INTERACTIVITY)
+  // =========================================================================
 
+  // Format Button
+  if (formatBtn) {
+    formatBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const text = jsonInput ? jsonInput.value : '';
+      if (!text || !text.trim()) return;
+
+      try {
+        const indentVal = indentSelect ? indentSelect.value : 2;
+        const formatted = JsonParser.format(text, indentVal);
+        if (jsonInput) jsonInput.value = formatted;
+        updateLineNumbers();
+        validateAndRender();
+        showToast('JSON Formatted successfully', 'success');
+      } catch (err) {
+        showToast('Cannot format invalid JSON. Check syntax or click Repair.', 'danger');
+      }
+    });
+  }
+
+  // Minify Button
+  if (minifyBtn) {
+    minifyBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const text = jsonInput ? jsonInput.value : '';
+      if (!text || !text.trim()) return;
+
+      try {
+        const minified = JsonParser.minify(text);
+        if (jsonInput) jsonInput.value = minified;
+        updateLineNumbers();
+        validateAndRender();
+        showToast('JSON Minified to single line', 'success');
+      } catch (err) {
+        showToast('Cannot minify invalid JSON', 'danger');
+      }
+    });
+  }
+
+  // Auto Repair Button
+  if (repairJsonBtn) {
+    repairJsonBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const text = jsonInput ? jsonInput.value : '';
+      if (!text || !text.trim()) return;
+
+      const repaired = JsonParser.repair(text);
+      if (jsonInput) jsonInput.value = repaired;
+      updateLineNumbers();
+      validateAndRender();
+
+      const check = JsonParser.parse(repaired);
+      if (check.success) {
+        showToast('JSON repaired and parsed successfully!', 'success');
+      } else {
+        showToast('Attempted repairs, but syntax issues remain.', 'warning');
+      }
+    });
+  }
+
+  // Copy Input Button
+  if (copyInputBtn) {
+    copyInputBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (!jsonInput || !jsonInput.value.trim()) return;
+      safeCopy(jsonInput.value, 'Raw JSON copied to clipboard');
+    });
+  }
+
+  // Clear Button
+  if (clearBtn) {
+    clearBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (jsonInput) jsonInput.value = '';
+      if (fileInfo) fileInfo.textContent = '';
+      updateLineNumbers();
+      validateAndRender();
+      showToast('Editor cleared', 'info');
+    });
+  }
+
+  // Indent Selector Change
+  if (indentSelect) {
+    indentSelect.addEventListener('change', () => {
+      if (parsedJsonCache && jsonInput) {
+        try {
+          jsonInput.value = JsonParser.format(parsedJsonCache, indentSelect.value);
+          updateLineNumbers();
+        } catch (e) {}
+      }
+    });
+  }
+
+  // Sample Dropdown
+  if (sampleBtn) {
+    sampleBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const parent = sampleBtn.closest('.dropdown');
+      if (parent) parent.classList.toggle('open');
+    });
+  }
+
+  // Sample Items
   document.querySelectorAll('#sampleMenu .dropdown-item').forEach(item => {
-    item.addEventListener('click', () => {
+    item.addEventListener('click', (e) => {
+      e.preventDefault();
       const type = item.dataset.sample;
       const data = SAMPLES[type];
-      if (typeof data === 'string') {
-        jsonInput.value = data;
-      } else {
-        jsonInput.value = JSON.stringify(data, null, 2);
+      if (jsonInput) {
+        if (typeof data === 'string') {
+          jsonInput.value = data;
+        } else {
+          jsonInput.value = JSON.stringify(data, null, 2);
+        }
       }
-      fileInfo.textContent = `sample-${type}.json`;
-      sampleBtn.parentElement.classList.remove('open');
+      if (fileInfo) fileInfo.textContent = `sample-${type}.json`;
+      const parent = item.closest('.dropdown');
+      if (parent) parent.classList.remove('open');
       updateLineNumbers();
       validateAndRender();
       showToast(`Loaded sample: ${item.textContent}`, 'info');
     });
   });
 
-  function initSampleData() {
-    jsonInput.value = JSON.stringify(SAMPLES.user, null, 2);
-    fileInfo.textContent = 'sample-user.json';
-    updateLineNumbers();
-    validateAndRender();
-  }
+  // Mode Switcher Tabs
+  if (viewTabs) {
+    viewTabs.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        viewTabs.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
+        btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
 
-  // =========================================================================
-  // FILE UPLOAD & DRAG AND DROP
-  // =========================================================================
-  fileInput.addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    readFile(file);
-  });
-
-  editorDropzone.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    dropOverlay.classList.add('active');
-  });
-
-  editorDropzone.addEventListener('dragleave', (e) => {
-    e.preventDefault();
-    if (!editorDropzone.contains(e.relatedTarget)) {
-      dropOverlay.classList.remove('active');
-    }
-  });
-
-  editorDropzone.addEventListener('drop', (e) => {
-    e.preventDefault();
-    dropOverlay.classList.remove('active');
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      readFile(e.dataTransfer.files[0]);
-    }
-  });
-
-  function readFile(file) {
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      jsonInput.value = event.target.result;
-      fileInfo.textContent = `${file.name} (${JsonStats.formatBytes(file.size)})`;
-      updateLineNumbers();
-      validateAndRender();
-      showToast(`Loaded ${file.name}`, 'success');
-    };
-    reader.onerror = () => {
-      showToast('Error reading file', 'danger');
-    };
-    reader.readAsText(file);
-  }
-
-  // =========================================================================
-  // DOWNLOAD OPTIONS
-  // =========================================================================
-  downloadMenuBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    downloadMenu.parentElement.classList.toggle('open');
-  });
-
-  downloadFormattedJson.addEventListener('click', () => {
-    if (!parsedJsonCache) return showToast('No valid JSON to download', 'warning');
-    const content = JsonParser.format(parsedJsonCache, indentSelect.value);
-    triggerDownload(content, 'formatted.json', 'application/json');
-  });
-
-  downloadMinifiedJson.addEventListener('click', () => {
-    if (!parsedJsonCache) return showToast('No valid JSON to download', 'warning');
-    const content = JsonParser.minify(parsedJsonCache);
-    triggerDownload(content, 'formatted.min.json', 'application/json');
-  });
-
-  downloadRawTxt.addEventListener('click', () => {
-    triggerDownload(jsonInput.value, 'data.txt', 'text/plain');
-  });
-
-  function triggerDownload(content, filename, mimeType) {
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    showToast(`Downloaded ${filename}`, 'success');
-  }
-
-  // =========================================================================
-  // VIEW MODE TABS
-  // =========================================================================
-  viewTabs.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      viewTabs.querySelectorAll('.tab-btn').forEach(b => {
-        b.classList.remove('active');
-        b.setAttribute('aria-selected', 'false');
+        const mode = btn.dataset.tab;
+        switchViewMode(mode);
       });
-      btn.classList.add('active');
-      btn.setAttribute('aria-selected', 'true');
-
-      const mode = btn.dataset.tab;
-      switchViewMode(mode);
     });
-  });
+  }
 
   function switchViewMode(mode) {
-    splitSection.classList.add('hidden');
-    diffSection.classList.add('hidden');
-    convertSection.classList.add('hidden');
-    splitSection.classList.remove('tree-focus-mode');
+    if (splitSection) {
+      splitSection.classList.add('hidden');
+      splitSection.classList.remove('tree-focus-mode');
+    }
+    if (diffSection) diffSection.classList.add('hidden');
+    if (convertSection) convertSection.classList.add('hidden');
 
     if (mode === 'split') {
-      splitSection.classList.remove('hidden');
+      if (splitSection) splitSection.classList.remove('hidden');
     } else if (mode === 'tree') {
-      splitSection.classList.remove('hidden');
-      splitSection.classList.add('tree-focus-mode');
+      if (splitSection) {
+        splitSection.classList.remove('hidden');
+        splitSection.classList.add('tree-focus-mode');
+      }
     } else if (mode === 'diff') {
-      diffSection.classList.remove('hidden');
-      if (!diffInputA.value && jsonInput.value) {
+      if (diffSection) diffSection.classList.remove('hidden');
+      if (diffInputA && !diffInputA.value && jsonInput && jsonInput.value) {
         diffInputA.value = jsonInput.value;
       }
     } else if (mode === 'convert') {
-      convertSection.classList.remove('hidden');
-      if (!converterInput.value && jsonInput.value) {
+      if (convertSection) convertSection.classList.remove('hidden');
+      if (converterInput && !converterInput.value && jsonInput && jsonInput.value) {
         converterInput.value = jsonInput.value;
         runConversion();
       }
     }
   }
 
-  // =========================================================================
-  // JSON DIFF FEATURE
-  // =========================================================================
-  runDiffBtn.addEventListener('click', executeDiff);
+  // Theme Toggle Button
+  if (themeToggleBtn) {
+    themeToggleBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const current = document.documentElement.getAttribute('data-theme') || 'dark';
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      safeStorage.set('riuma_theme', next);
+      showToast(`Theme switched to ${next} mode`, 'info');
+    });
+  }
+
+  // Info / Stats Drawer Toggle Button
+  if (infoToggleBtn) {
+    infoToggleBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (statsDrawer) statsDrawer.classList.toggle('open');
+    });
+  }
+  if (closeStatsDrawerBtn) {
+    closeStatsDrawerBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (statsDrawer) statsDrawer.classList.remove('open');
+    });
+  }
+
+  // Tree Controls (Expand, Collapse, Search)
+  if (expandAllBtn) {
+    expandAllBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      JsonTreeView.expandAll();
+    });
+  }
+  if (collapseAllBtn) {
+    collapseAllBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      JsonTreeView.collapseAll();
+    });
+  }
+
+  if (treeSearchInput) {
+    treeSearchInput.addEventListener('input', () => {
+      const q = treeSearchInput.value;
+      if (q && q.trim() !== '') {
+        if (searchClearBtn) searchClearBtn.classList.remove('hidden');
+        const matches = JsonTreeView.search(q);
+        if (searchMatchCount) {
+          searchMatchCount.textContent = `${matches} ${matches === 1 ? 'match' : 'matches'}`;
+          searchMatchCount.classList.remove('hidden');
+        }
+      } else {
+        if (searchClearBtn) searchClearBtn.classList.add('hidden');
+        if (searchMatchCount) searchMatchCount.classList.add('hidden');
+        JsonTreeView.search('');
+      }
+    });
+  }
+
+  if (searchClearBtn) {
+    searchClearBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (treeSearchInput) treeSearchInput.value = '';
+      searchClearBtn.classList.add('hidden');
+      if (searchMatchCount) searchMatchCount.classList.add('hidden');
+      JsonTreeView.search('');
+    });
+  }
+
+  if (copyCurrentPathBtn) {
+    copyCurrentPathBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const dotPath = selectedPathCache.replace(/^\$\.?/, '') || 'root';
+      safeCopy(dotPath, `Copied path: ${dotPath}`);
+    });
+  }
+
+  if (pathDisplay) {
+    pathDisplay.addEventListener('click', () => {
+      safeCopy(selectedPathCache, `Copied JSONPath: ${selectedPathCache}`);
+    });
+  }
+
+  // Download Menu & Options
+  if (downloadMenuBtn) {
+    downloadMenuBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const parent = downloadMenuBtn.closest('.dropdown');
+      if (parent) parent.classList.toggle('open');
+    });
+  }
+
+  if (downloadFormattedJson) {
+    downloadFormattedJson.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (!parsedJsonCache) return showToast('No valid JSON to download', 'warning');
+      const indentVal = indentSelect ? indentSelect.value : 2;
+      const content = JsonParser.format(parsedJsonCache, indentVal);
+      triggerDownload(content, 'formatted.json', 'application/json');
+    });
+  }
+
+  if (downloadMinifiedJson) {
+    downloadMinifiedJson.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (!parsedJsonCache) return showToast('No valid JSON to download', 'warning');
+      const content = JsonParser.minify(parsedJsonCache);
+      triggerDownload(content, 'formatted.min.json', 'application/json');
+    });
+  }
+
+  if (downloadRawTxt) {
+    downloadRawTxt.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (!jsonInput || !jsonInput.value) return showToast('Editor is empty', 'warning');
+      triggerDownload(jsonInput.value, 'data.txt', 'text/plain');
+    });
+  }
+
+  // Diff Actions
+  if (runDiffBtn) runDiffBtn.addEventListener('click', executeDiff);
+  if (swapDiffBtn) {
+    swapDiffBtn.addEventListener('click', () => {
+      if (!diffInputA || !diffInputB) return;
+      const temp = diffInputA.value;
+      diffInputA.value = diffInputB.value;
+      diffInputB.value = temp;
+      executeDiff();
+    });
+  }
+  if (useInputAsABtn) {
+    useInputAsABtn.addEventListener('click', () => {
+      if (diffInputA && jsonInput) {
+        diffInputA.value = jsonInput.value;
+        showToast('Copied JSON from main editor to A', 'info');
+      }
+    });
+  }
+  if (clearDiffBBtn) {
+    clearDiffBBtn.addEventListener('click', () => {
+      if (diffInputB) diffInputB.value = '';
+      if (diffResultsBody) diffResultsBody.innerHTML = '<p class="text-muted">Enter JSON A and JSON B above and click "Compare Diffs".</p>';
+      if (diffSummaryBadge) diffSummaryBadge.textContent = 'Ready';
+    });
+  }
+  if (loadDiffSampleBtn) {
+    loadDiffSampleBtn.addEventListener('click', () => {
+      if (diffInputA) {
+        diffInputA.value = JSON.stringify({
+          user: {
+            name: "Slamet",
+            role: "Developer",
+            skills: ["PHP", "Python", "Networking"]
+          }
+        }, null, 2);
+      }
+      if (diffInputB) {
+        diffInputB.value = JSON.stringify({
+          user: {
+            name: "Slamet",
+            role: "Senior Backend Developer",
+            age: 26,
+            skills: ["Python", "Networking", "Kubernetes"]
+          }
+        }, null, 2);
+      }
+      executeDiff();
+    });
+  }
+  if (copyDiffReportBtn) {
+    copyDiffReportBtn.addEventListener('click', () => {
+      if (!diffResultsBody) return;
+      safeCopy(diffResultsBody.innerText, 'Diff report copied to clipboard');
+    });
+  }
 
   function executeDiff() {
+    if (!diffInputA || !diffInputB) return;
     const textA = diffInputA.value.trim();
     const textB = diffInputB.value.trim();
 
@@ -541,93 +558,69 @@ document.addEventListener('DOMContentLoaded', () => {
       const objB = JSON.parse(textB);
       const result = JsonDiff.compare(objA, objB);
 
-      JsonDiff.render(result, diffResultsBody);
+      if (diffResultsBody) JsonDiff.render(result, diffResultsBody);
       const { added, removed, changed } = result.summary;
-      diffSummaryBadge.textContent = `${added + removed + changed} changes (+${added}, -${removed}, ~${changed})`;
+      if (diffSummaryBadge) {
+        diffSummaryBadge.textContent = `${added + removed + changed} changes (+${added}, -${removed}, ~${changed})`;
+      }
       showToast(`Comparison complete: ${added + removed + changed} difference(s)`, 'info');
     } catch (err) {
-      diffResultsBody.innerHTML = `<div class="text-danger">Syntax error in JSON: ${err.message}</div>`;
-      diffSummaryBadge.textContent = 'Syntax Error';
+      if (diffResultsBody) {
+        diffResultsBody.innerHTML = `<div class="text-danger">Syntax error in JSON: ${err.message}</div>`;
+      }
+      if (diffSummaryBadge) diffSummaryBadge.textContent = 'Syntax Error';
     }
   }
 
-  swapDiffBtn.addEventListener('click', () => {
-    const temp = diffInputA.value;
-    diffInputA.value = diffInputB.value;
-    diffInputB.value = temp;
-    executeDiff();
-  });
+  // Converter Actions
+  if (convertFormatGroup) {
+    convertFormatGroup.querySelectorAll('.btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        convertFormatGroup.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentActiveFormat = btn.dataset.format;
 
-  useInputAsABtn.addEventListener('click', () => {
-    diffInputA.value = jsonInput.value;
-    showToast('Copied JSON from main editor to A', 'info');
-  });
+        if (converterInputLabel && converterOutputLabel) {
+          if (currentActiveFormat === 'yaml-to-json') {
+            converterInputLabel.textContent = 'YAML INPUT';
+            converterOutputLabel.textContent = 'JSON OUTPUT';
+          } else {
+            converterInputLabel.textContent = 'JSON INPUT';
+            converterOutputLabel.textContent = `${currentActiveFormat.toUpperCase()} OUTPUT`;
+          }
+        }
 
-  clearDiffBBtn.addEventListener('click', () => {
-    diffInputB.value = '';
-    diffResultsBody.innerHTML = '<p class="text-muted">Enter JSON A and JSON B above and click "Compare Diffs".</p>';
-    diffSummaryBadge.textContent = 'Ready';
-  });
-
-  loadDiffSampleBtn.addEventListener('click', () => {
-    diffInputA.value = JSON.stringify({
-      user: {
-        name: "Slamet",
-        role: "Developer",
-        skills: ["PHP", "Python", "Networking"]
-      }
-    }, null, 2);
-
-    diffInputB.value = JSON.stringify({
-      user: {
-        name: "Slamet",
-        role: "Senior Backend Developer",
-        age: 26,
-        skills: ["Python", "Networking", "Kubernetes"]
-      }
-    }, null, 2);
-
-    executeDiff();
-  });
-
-  copyDiffReportBtn.addEventListener('click', () => {
-    const reportText = diffResultsBody.innerText;
-    if (!reportText) return;
-    navigator.clipboard.writeText(reportText).then(() => {
-      showToast('Diff report copied to clipboard', 'success');
+        runConversion();
+      });
     });
-  });
+  }
 
-  // =========================================================================
-  // CONVERTER (JSON -> CSV / YAML / XML)
-  // =========================================================================
-  convertFormatGroup.querySelectorAll('.btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      convertFormatGroup.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      currentActiveFormat = btn.dataset.format;
-
-      if (currentActiveFormat === 'yaml-to-json') {
-        converterInputLabel.textContent = 'YAML INPUT';
-        converterOutputLabel.textContent = 'JSON OUTPUT';
-      } else {
-        converterInputLabel.textContent = 'JSON INPUT';
-        converterOutputLabel.textContent = `${currentActiveFormat.toUpperCase()} OUTPUT`;
+  if (executeConvertBtn) executeConvertBtn.addEventListener('click', runConversion);
+  if (converterSyncEditorBtn) {
+    converterSyncEditorBtn.addEventListener('click', () => {
+      if (converterInput && jsonInput) {
+        converterInput.value = jsonInput.value;
+        runConversion();
+        showToast('Synced with editor input', 'info');
       }
-
-      runConversion();
     });
-  });
-
-  executeConvertBtn.addEventListener('click', runConversion);
-
-  converterSyncEditorBtn.addEventListener('click', () => {
-    converterInput.value = jsonInput.value;
-    runConversion();
-    showToast('Synced with editor input', 'info');
-  });
+  }
+  if (copyConverterOutputBtn) {
+    copyConverterOutputBtn.addEventListener('click', () => {
+      if (!converterOutput || !converterOutput.value) return;
+      safeCopy(converterOutput.value, 'Converted output copied!');
+    });
+  }
+  if (downloadConverterOutputBtn) {
+    downloadConverterOutputBtn.addEventListener('click', () => {
+      if (!converterOutput || !converterOutput.value) return;
+      const ext = currentActiveFormat === 'csv' ? 'csv' : (currentActiveFormat === 'xml' ? 'xml' : (currentActiveFormat === 'yaml-to-json' ? 'json' : 'yaml'));
+      triggerDownload(converterOutput.value, `converted_data.${ext}`, 'text/plain');
+    });
+  }
 
   function runConversion() {
+    if (!converterInput || !converterOutput) return;
     const input = converterInput.value.trim();
     if (!input) {
       converterOutput.value = '';
@@ -653,41 +646,139 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  copyConverterOutputBtn.addEventListener('click', () => {
-    if (!converterOutput.value) return;
-    navigator.clipboard.writeText(converterOutput.value).then(() => {
-      showToast('Converted output copied!', 'success');
+  // File Upload and Drag & Drop
+  if (fileInput) {
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      readFile(file);
     });
-  });
+  }
 
-  downloadConverterOutputBtn.addEventListener('click', () => {
-    if (!converterOutput.value) return;
-    const ext = currentActiveFormat === 'csv' ? 'csv' : (currentActiveFormat === 'xml' ? 'xml' : (currentActiveFormat === 'yaml-to-json' ? 'json' : 'yaml'));
-    triggerDownload(converterOutput.value, `converted_data.${ext}`, 'text/plain');
-  });
+  if (editorDropzone) {
+    editorDropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (dropOverlay) dropOverlay.classList.add('active');
+    });
 
-  // =========================================================================
-  // STATS DRAWER
-  // =========================================================================
-  infoToggleBtn.addEventListener('click', () => {
-    statsDrawer.classList.toggle('open');
-  });
-  closeStatsDrawerBtn.addEventListener('click', () => {
-    statsDrawer.classList.remove('open');
-  });
+    editorDropzone.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      if (!editorDropzone.contains(e.relatedTarget) && dropOverlay) {
+        dropOverlay.classList.remove('active');
+      }
+    });
+
+    editorDropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (dropOverlay) dropOverlay.classList.remove('active');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+        readFile(e.dataTransfer.files[0]);
+      }
+    });
+  }
+
+  function readFile(file) {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      if (jsonInput) jsonInput.value = event.target.result;
+      if (fileInfo) fileInfo.textContent = `${file.name} (${JsonStats.formatBytes(file.size)})`;
+      updateLineNumbers();
+      validateAndRender();
+      showToast(`Loaded ${file.name}`, 'success');
+    };
+    reader.onerror = () => {
+      showToast('Error reading file', 'danger');
+    };
+    reader.readAsText(file);
+  }
+
+  // Real-time Editor Input
+  if (jsonInput) {
+    jsonInput.addEventListener('input', () => {
+      updateLineNumbers();
+      clearTimeout(debounceValidateTimer);
+      debounceValidateTimer = setTimeout(() => {
+        validateAndRender();
+      }, 200);
+    });
+
+    jsonInput.addEventListener('scroll', () => {
+      if (lineNumbers) lineNumbers.scrollTop = jsonInput.scrollTop;
+    });
+  }
+
+  function updateLineNumbers() {
+    if (!jsonInput || !lineNumbers) return;
+    const text = jsonInput.value || '';
+    const lines = text.split('\n');
+    const count = lines.length;
+    let numbers = '';
+    for (let i = 1; i <= count; i++) {
+      numbers += i + '\n';
+    }
+    lineNumbers.textContent = numbers;
+  }
+
+  // Live Validation & Rendering
+  function validateAndRender() {
+    if (!jsonInput) return;
+    const text = jsonInput.value;
+
+    if (!text || text.trim() === '') {
+      if (validationStatus) validationStatus.className = 'validation-status status-empty';
+      if (statusIcon) statusIcon.textContent = '⚡';
+      if (statusText) statusText.textContent = 'Ready — Enter JSON to validate';
+      if (statusMeta) statusMeta.textContent = '';
+      if (treeEmptyState) treeEmptyState.classList.remove('hidden');
+      if (treeRoot) treeRoot.innerHTML = '';
+      parsedJsonCache = null;
+      const countBadge = document.getElementById('nodeCountBadge');
+      if (countBadge) countBadge.textContent = '0 nodes';
+      if (pathDisplay) pathDisplay.textContent = '$';
+      if (treeSelectionInfo) treeSelectionInfo.textContent = 'No item selected';
+      return;
+    }
+
+    const result = JsonParser.parse(text);
+
+    if (result.success) {
+      parsedJsonCache = result.data;
+      if (validationStatus) validationStatus.className = 'validation-status status-valid';
+      if (statusIcon) statusIcon.textContent = '✓';
+      if (statusText) statusText.textContent = 'Valid JSON';
+
+      const stats = JsonStats.analyze(result.data, text);
+      if (statusMeta) statusMeta.textContent = `${stats.keys} keys | ${JsonStats.formatBytes(stats.rawBytes)}`;
+
+      if (treeEmptyState) treeEmptyState.classList.add('hidden');
+      JsonTreeView.render(result.data);
+      updateStatsPanel(stats);
+    } else {
+      parsedJsonCache = null;
+      if (validationStatus) validationStatus.className = 'validation-status status-invalid';
+      if (statusIcon) statusIcon.textContent = '✕';
+      if (statusText) statusText.textContent = `Invalid JSON: ${result.error.message}`;
+      if (statusMeta) statusMeta.textContent = `Line ${result.error.line}, Column ${result.error.column}`;
+    }
+  }
 
   function updateStatsPanel(stats) {
-    document.getElementById('statObjects').textContent = stats.objects;
-    document.getElementById('statArrays').textContent = stats.arrays;
-    document.getElementById('statKeys').textContent = stats.keys;
-    document.getElementById('statValues').textContent = stats.values;
-    document.getElementById('statDepth').textContent = stats.maxDepth;
-    document.getElementById('statSize').textContent = JsonStats.formatBytes(stats.rawBytes);
-    document.getElementById('statMinSize').textContent = JsonStats.formatBytes(stats.minifiedBytes);
-    document.getElementById('statSavings').textContent = `${stats.savingsPct}%`;
+    const setVal = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
 
-    // Type distribution bars
+    setVal('statObjects', stats.objects);
+    setVal('statArrays', stats.arrays);
+    setVal('statKeys', stats.keys);
+    setVal('statValues', stats.values);
+    setVal('statDepth', stats.maxDepth);
+    setVal('statSize', JsonStats.formatBytes(stats.rawBytes));
+    setVal('statMinSize', JsonStats.formatBytes(stats.minifiedBytes));
+    setVal('statSavings', `${stats.savingsPct}%`);
+
     const distContainer = document.getElementById('typeDistribution');
+    if (!distContainer) return;
     distContainer.innerHTML = '';
 
     const totalPrimitives = stats.values || 1;
@@ -715,40 +806,36 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // =========================================================================
-  // THEME MANAGEMENT
-  // =========================================================================
-  function initTheme() {
-    const savedTheme = localStorage.getItem('riuma_theme') || 'dark';
-    document.documentElement.setAttribute('data-theme', savedTheme);
+  function triggerDownload(content, filename, mimeType) {
+    try {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded ${filename}`, 'success');
+    } catch (e) {
+      showToast('Download error: ' + e.message, 'danger');
+    }
   }
 
-  themeToggleBtn.addEventListener('click', () => {
-    const current = document.documentElement.getAttribute('data-theme');
-    const next = current === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
-    localStorage.setItem('riuma_theme', next);
-    showToast(`Switched to ${next} theme`, 'info');
-  });
-
-  // =========================================================================
-  // GLOBAL KEYBOARD SHORTCUTS
-  // =========================================================================
+  // Keyboard Shortcuts
   document.addEventListener('keydown', (e) => {
-    // Alt + F => Format JSON
     if (e.altKey && e.key.toLowerCase() === 'f') {
       e.preventDefault();
-      formatBtn.click();
+      if (formatBtn) formatBtn.click();
     }
-    // Ctrl + F (when not focused on code editor) => Focus Tree Search
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && document.activeElement !== jsonInput) {
       e.preventDefault();
-      treeSearchInput.focus();
+      if (treeSearchInput) treeSearchInput.focus();
     }
-    // Escape => Close open dropdowns / drawer
     if (e.key === 'Escape') {
       document.querySelectorAll('.dropdown.open').forEach(d => d.classList.remove('open'));
-      statsDrawer.classList.remove('open');
+      if (statsDrawer) statsDrawer.classList.remove('open');
     }
   });
 
@@ -760,28 +847,106 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // =========================================================================
-  // TOAST NOTIFICATION UTILITY
+  // 2. SAFE INITIALIZATION OF TREE & SAMPLE DATA
   // =========================================================================
-  function showToast(message, type = 'info') {
-    const container = document.getElementById('toastContainer');
-    const toast = document.createElement('div');
-    toast.className = `toast toast-${type}`;
-    
-    let icon = '⚡';
-    if (type === 'success') icon = '✓';
-    if (type === 'danger') icon = '✕';
-    if (type === 'warning') icon = '⚠';
-
-    toast.innerHTML = `<span>${icon}</span><span>${message}</span>`;
-    container.appendChild(toast);
-
-    setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateY(10px)';
-      toast.style.transition = 'all 0.25s ease';
-      setTimeout(() => toast.remove(), 250);
-    }, 2800);
+  try {
+    const savedTheme = safeStorage.get('riuma_theme', 'dark');
+    document.documentElement.setAttribute('data-theme', savedTheme);
+  } catch (e) {
+    console.warn('Theme init fallback:', e);
   }
 
-  window.showToast = showToast;
-});
+  try {
+    if (treeRoot) {
+      JsonTreeView.init(treeRoot, (selection) => {
+        selectedPathCache = selection.path;
+        if (pathDisplay) pathDisplay.textContent = selection.path;
+        
+        const dotPath = selection.path.replace(/^\$\.?/, '') || 'root';
+        const valPreview = typeof selection.value === 'object' && selection.value !== null 
+          ? (Array.isArray(selection.value) ? `Array [${selection.value.length}]` : `Object {${Object.keys(selection.value).length}}`)
+          : String(selection.value);
+        
+        if (treeSelectionInfo) {
+          treeSelectionInfo.textContent = `Selected: ${dotPath} (${valPreview})`;
+        }
+      });
+    }
+  } catch (e) {
+    console.error('JsonTreeView.init error:', e);
+  }
+
+  try {
+    if (jsonInput) {
+      jsonInput.value = JSON.stringify(SAMPLES.user, null, 2);
+      if (fileInfo) fileInfo.textContent = 'sample-user.json';
+      updateLineNumbers();
+      validateAndRender();
+    }
+  } catch (e) {
+    console.error('initSampleData error:', e);
+  }
+}
+
+// Resilient Copy Utility with Fallback for file:// URLs
+function safeCopy(text, successMessage = 'Copied to clipboard') {
+  if (!text) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      showToast(successMessage, 'success');
+    }).catch(() => {
+      fallbackCopy(text, successMessage);
+    });
+  } else {
+    fallbackCopy(text, successMessage);
+  }
+}
+
+function fallbackCopy(text, successMessage) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast(successMessage, 'success');
+  } catch (e) {
+    showToast('Failed to copy to clipboard', 'danger');
+  }
+}
+
+// Toast System
+function showToast(message, type = 'info') {
+  const container = document.getElementById('toastContainer');
+  if (!container) return;
+
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  
+  let icon = '⚡';
+  if (type === 'success') icon = '✓';
+  if (type === 'danger') icon = '✕';
+  if (type === 'warning') icon = '⚠';
+
+  toast.innerHTML = `<span>${icon}</span><span>${message}</span>`;
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateY(10px)';
+    toast.style.transition = 'all 0.25s ease';
+    setTimeout(() => toast.remove(), 250);
+  }, 2800);
+}
+
+window.showToast = showToast;
+
+// Boot application regardless of readyState (supports file://, fast-cache, and iframe environments)
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initApp);
+} else {
+  initApp();
+}
